@@ -2,24 +2,50 @@
 
 **CyberSentinel** is an end-to-end network intrusion detection system built on the **CICIDS2017** (`TrafficLabelling`) dataset for binary flow classification (`0 = Normal / Benign`, `1 = Malicious / Attack`). It covers the complete ML/GNN lifecycle: automated dataset ingestion from Hugging Face, full-dataset exploratory data analysis (EDA) with Power BI summary exports, leakage-free cleaning and scaling, host-flow graph construction with cold-start unseen-host handling, training and benchmarking of **eight models** (**five Traditional ML** models and **three Edge-Aware Graph Neural Networks**), targeted **Optuna** hyperparameter optimization, 12-metric evaluation on untouched test data, **Power BI** analytical dashboards, and a **Streamlit** web application for live multi-model comparison and graph visualization.
 
-
 ---
 
 ## Table of Contents
 
-1. [System Architecture & Colab–Drive–Local Workflow](#1-system-architecture--colabdrivelocal-workflow)
-2. [Models Implemented](#2-models-implemented)
-3. [Leakage-Free Data Engineering & EDA](#3-leakage-free-data-engineering--eda)
-4. [Host-Flow Graph Construction & Unseen-Host Handling](#4-host-flow-graph-construction--unseen-host-handling)
-5. [Training, Shortlisting & Optuna Strategy](#5-training-shortlisting--optuna-strategy)
-6. [Experimental Results (329,879 Untouched Test Flows)](#6-experimental-results-329879-untouched-test-flows)
-7. [Streamlit Application & Power BI Integration](#7-streamlit-application--power-bi-integration)
-8. [Repository Structure](#8-repository-structure)
-9. [Running Locally & Hosting Online](#9-running-locally--hosting-online)
+1. [How the Project Works (End-to-End Execution)](#1-how-the-project-works-end-to-end-execution)
+2. [System Architecture & Colab–Drive–Local Workflow](#2-system-architecture--colabdrivelocal-workflow)
+3. [Models Implemented](#3-models-implemented)
+4. [Leakage-Free Data Engineering & EDA](#4-leakage-free-data-engineering--eda)
+5. [Host-Flow Graph Construction & Unseen-Host Handling](#5-host-flow-graph-construction--unseen-host-handling)
+6. [Training, Shortlisting & Optuna Strategy](#6-training-shortlisting--optuna-strategy)
+7. [Experimental Results (329,879 Untouched Test Flows)](#7-experimental-results-329879-untouched-test-flows)
+8. [Streamlit Application & Power BI Integration](#8-streamlit-application--power-bi-integration)
+9. [Repository Structure](#9-repository-structure)
+10. [Running Locally & Hosting Online](#10-running-locally--hosting-online)
 
 ---
 
-## 1. System Architecture & Colab–Drive–Local Workflow
+## 1. How the Project Works (End-to-End Execution)
+
+1. **Data Ingestion & Full-Dataset EDA (`notebooks/01_CICIDS2017_EDA.ipynb`):**
+   - Downloads `GeneratedLabelledFlows.zip` (`TrafficLabelling` CSVs) from Hugging Face (`bencorn/CICIDS2017`) into Google Drive.
+   - Loads each daily CSV, normalizes headers, downcasts `float64 → float32` and `int64 → int32` to stay within Colab RAM, replaces `±inf` with `NaN`, drops incomplete/duplicate rows and constant/duplicate columns, and encodes `Label` as `0 = Normal / Benign` and `1 = Malicious / Attack`.
+   - Computes full-dataset EDA summaries (`eda_per_file_stats.csv`, `eda_attack_distribution.csv`, `eda_top_correlations.csv`, `eda_protocol_ports.csv`) and saves `cicids2017_cleaned_binary.parquet` to Drive.
+
+2. **Leakage-Free Splitting & Scaling (`src/preprocessing.py`):**
+   - `CICIDS2017_Colab_Training.ipynb` loads the cleaned parquet and splits it into **70% Train / 15% Validation / 15% Test** (stratified).
+   - `FlowPreprocessor` fits `SimpleImputer(strategy="median")` + `StandardScaler()` **exclusively on the training split** (excluding IP/port/timestamp identifiers) and persists `preprocessor.joblib` and `feature_schema.json`.
+
+3. **Host-Flow Graph Construction (`src/graph_builder.py`):**
+   - `HostGraphContext.build_from_train()` builds a directed host graph from training flows only: unique IPs are nodes (with label-free degree and mean incoming/outgoing flow statistics), and standardized flows are edge features (`graph_context.pt`).
+   - Validation, test, and live query flows are attached onto this historical graph via `build_query_graph()`, which assigns cold-start zero embeddings (`known_host_flag = 0.0`) to any unseen IP.
+
+4. **Training, Shortlisting & Optuna Tuning (`src/pipeline.py`, `src/models_ml.py`, `src/models_gnn.py`):**
+   - Runs a `25,000`-flow pilot first, then trains baseline versions of all 8 models on the full training set (skipping already-saved models when `force_retrain=False`).
+   - GNNs train on 100% of training edges per epoch using `65,536`-edge mini-batches (`_iter_edge_minibatches`) with `BCEWithLogitsLoss(pos_weight)` and early stopping.
+   - Ranks all 8 models on validation `0.5 * F1 + 0.5 * PR-AUC`, shortlists the **top 2 Traditional ML + top 2 GNN** models, tunes only those 4 with **Optuna**, and evaluates all 8 final models on the untouched test set (`artifacts/evaluation_results.csv`).
+
+5. **Live Inference & Visualization (`src/inference.py`, `app.py`, `powerbi/Report.pbix`):**
+   - `NIDSInferenceEngine` loads all persisted artifacts (`preprocessor.joblib`, `graph_context.pt`, `.joblib`, `.json`, `.pt`).
+   - When a user picks or edits a flow in Streamlit and clicks **Predict & Compare All 8 Models**, `engine.compare_all()` transforms the flow, runs all 5 ML models + 3 GNNs, compares the consensus prediction against the real dataset label, renders per-model attack probabilities and an interactive host-connection graph, and embeds the Power BI report PDF from Google Drive.
+
+---
+
+## 2. System Architecture & Colab–Drive–Local Workflow
 
 Heavy dataset processing and model training run on **Google Colab (T4 GPU)** with **Google Drive** acting as persistent storage, while the trained artifacts are served locally or in the cloud via **Streamlit** and **Power BI**. Both Colab and Streamlit import from the shared `src/` package to guarantee identical preprocessing and graph construction (zero train–serve skew).
 
@@ -49,7 +75,7 @@ My Drive/CICIDS2017_NIDS/
 
 ---
 
-## 2. Models Implemented
+## 3. Models Implemented
 
 | Family | Model | Persistence Format | Key Characteristics |
 | :--- | :--- | :--- | :--- |
@@ -64,7 +90,7 @@ My Drive/CICIDS2017_NIDS/
 
 ---
 
-## 3. Leakage-Free Data Engineering & EDA
+## 4. Leakage-Free Data Engineering & EDA
 
 Raw CICIDS2017 `TrafficLabelling` CSVs contain whitespace-padded headers, `±inf` values (e.g., `Flow Bytes/s` when duration is zero), `NaN` rows, exact duplicates, and identical columns (e.g., `Fwd Header Length.1`).
 
@@ -84,7 +110,7 @@ flowchart TD
 
 ---
 
-## 4. Host-Flow Graph Construction & Unseen-Host Handling
+## 5. Host-Flow Graph Construction & Unseen-Host Handling
 
 While Traditional ML models classify each flow independently, the three GNNs operate on a **host-flow graph** built by `src/graph_builder.py`:
 
@@ -107,7 +133,7 @@ flowchart LR
 
 ---
 
-## 5. Training, Shortlisting & Optuna Strategy
+## 6. Training, Shortlisting & Optuna Strategy
 
 ```mermaid
 flowchart TD
@@ -121,7 +147,7 @@ flowchart TD
 
 ---
 
-## 6. Experimental Results (329,879 Untouched Test Flows)
+## 7. Experimental Results (329,879 Untouched Test Flows)
 
 Actual experimental results from `artifacts/evaluation_results.csv` (`279,405` Normal + `50,474` Malicious test flows):
 
@@ -151,7 +177,7 @@ xychart-beta
 
 ---
 
-## 7. Streamlit Application & Power BI Integration
+## 8. Streamlit Application & Power BI Integration
 
 ### Streamlit (`app.py`)
 - **Dataset & Prediction:** Browse sample test records, edit any flow features, run **Predict & Compare All 8 Models** simultaneously, verify predictions against the real dataset label, inspect per-model attack probabilities, and visualize host connections as an interactive Plotly/NetworkX graph.
@@ -163,7 +189,7 @@ Built from `artifacts/evaluation_results.csv` and the four `artifacts/eda_*.csv`
 
 ---
 
-## 8. Repository Structure
+## 9. Repository Structure
 
 ```text
 cybersentinel/
@@ -195,7 +221,7 @@ cybersentinel/
 
 ---
 
-## 9. Running Locally & Hosting Online
+## 10. Running Locally & Hosting Online
 
 ### Run Locally
 ```powershell
