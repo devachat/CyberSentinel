@@ -500,28 +500,30 @@ def main() -> None:
                     lambda r: f"{r['Model']} — {r['Hyperparameter']}", axis=1
                 )
 
-                fig_hp = px.bar(
-                    hp_df.sort_values("% Change"),
-                    x="% Change",
-                    y="Label",
+                fig_hp = px.line(
+                    hp_df,
+                    x="Label",
+                    y="% Change",
                     color="Model",
-                    orientation="h",
-                    text=hp_df.sort_values("% Change")["% Change"].map(lambda v: f"{v:+.1f}%"),
+                    markers=True,
+                    line_shape="spline",
                     hover_data={"Baseline": ":.4g", "Optuna Tuned": ":.4g", "Label": False},
                     template="plotly_white",
                     color_discrete_sequence=["#2563EB", "#0EA5E9", "#EA580C", "#16A34A"],
                     title="Optuna Hyperparameter Adjustment (% Change from Baseline)",
                 )
-                fig_hp.add_vline(x=0, line_width=1.5, line_color="#64748B", line_dash="dash")
-                fig_hp.update_traces(textposition="outside")
+                fig_hp.add_hline(y=0, line_width=1.5, line_color="#64748B", line_dash="dash", annotation_text="Baseline (0%)")
+                fig_hp.update_traces(line={"width": 3}, marker={"size": 10})
                 fig_hp.update_layout(
                     paper_bgcolor="white",
                     plot_bgcolor="white",
                     font={"color": "#111827"},
-                    height=520,
-                    yaxis_title="",
-                    xaxis_title="Change from Baseline (%)",
-                    margin={"l": 20, "r": 40, "t": 50, "b": 30},
+                    height=460,
+                    xaxis_title="",
+                    yaxis_title="Change from Baseline (%)",
+                    xaxis_tickangle=-30,
+                    hovermode="x unified",
+                    margin={"l": 20, "r": 20, "t": 50, "b": 80},
                 )
                 st.plotly_chart(fig_hp, use_container_width=True)
 
