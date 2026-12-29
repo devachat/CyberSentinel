@@ -243,6 +243,19 @@ def main() -> None:
     # TAB 1: Sample Table + Editable Flow + All-8-Model Compare
     # ------------------------------------------------------------------
     with tab_main:
+        st.info("To see how data exploration (EDA) and preprocessing/training work, open the Colab notebooks below:")
+        nb_c1, nb_c2 = st.columns(2)
+        nb_c1.link_button(
+            "Open EDA Notebook (Colab / Drive)",
+            "https://drive.google.com/file/d/1paFXSDl9viChttA-qK3djWovJ84JCOr5/view?usp=sharing",
+            use_container_width=True,
+        )
+        nb_c2.link_button(
+            "Open Preprocessing & Training Notebook (Colab / Drive)",
+            "https://drive.google.com/file/d/1HYpL1bu59deH-Arle0ooj-1I_bGhloqY/view?usp=sharing",
+            use_container_width=True,
+        )
+
         sample_path = Path(artifacts_input) / SAMPLE_FLOWS_FILE
         feature_cols = engine.feature_schema.get("feature_cols", [])
 
