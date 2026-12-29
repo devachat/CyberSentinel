@@ -515,14 +515,17 @@ def main() -> None:
                 )
                 sub_hp = hp_df[hp_df["Model"] == chosen_hp_model].reset_index(drop=True)
 
-                # Clean KPI metric cards showing exact Baseline -> Optuna Tuned values
-                m_cols = st.columns(len(sub_hp))
-                for idx, row in sub_hp.iterrows():
-                    b_v, t_v = row["Baseline"], row["Optuna Tuned"]
-                    diff = t_v - b_v
-                    val_str = f"{t_v:.4g}"
-                    delta_str = f"{diff:+.4g} (was {b_v:.4g})"
-                    m_cols[idx].metric(row["Hyperparameter"], val_str, delta=delta_str)
+                # Clean KPI metric cards (max 3 per row so small values never truncate)
+                cols_per_row = 3
+                for start in range(0, len(sub_hp), cols_per_row):
+                    row_slice = sub_hp.iloc[start : start + cols_per_row].reset_index(drop=True)
+                    m_cols = st.columns(cols_per_row)
+                    for idx, row in row_slice.iterrows():
+                        b_v, t_v = row["Baseline"], row["Optuna Tuned"]
+                        diff = t_v - b_v
+                        val_str = f"{t_v:.5g}"
+                        delta_str = f"{diff:+.5g} (was {b_v:.5g})"
+                        m_cols[idx].metric(row["Hyperparameter"], val_str, delta=delta_str)
 
                 # Normalized [0, 1] Radar chart over each hyperparameter's search range
                 cats = sub_hp["Hyperparameter"].tolist()
@@ -578,10 +581,10 @@ def main() -> None:
                 st.plotly_chart(fig_radar, use_container_width=True)
 
                 with st.expander("View All Tuned Models Hyperparameter Table"):
-                    st.dataframe(
-                        hp_df[["Model", "Family", "Hyperparameter", "Baseline", "Optuna Tuned"]],
-                        use_container_width=True,
-                    )
+                    disp_hp = hp_df[["Model", "Family", "Hyperparameter", "Baseline", "Optuna Tuned"]].copy()
+                    disp_hp["Baseline"] = disp_hp["Baseline"].map(lambda v: f"{v:.5g}")
+                    disp_hp["Optuna Tuned"] = disp_hp["Optuna Tuned"].map(lambda v: f"{v:.5g}")
+                    st.dataframe(disp_hp, use_container_width=True)
 
     # ------------------------------------------------------------------
     # TAB 3: Prediction History
