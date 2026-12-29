@@ -493,43 +493,93 @@ def main() -> None:
 
             if hp_rows:
                 hp_df = pd.DataFrame(hp_rows)
-                hp_df["% Change"] = (
-                    (hp_df["Optuna Tuned"] - hp_df["Baseline"]) / hp_df["Baseline"].replace(0, np.nan)
-                ) * 100.0
-                hp_df["Label"] = hp_df.apply(
-                    lambda r: f"{r['Model']} — {r['Hyperparameter']}", axis=1
-                )
+                search_bounds = {
+                    "n_estimators": (50.0, 500.0),
+                    "max_depth": (3.0, 32.0),
+                    "min_samples_split": (2.0, 50.0),
+                    "learning_rate": (0.01, 0.3),
+                    "subsample": (0.6, 1.0),
+                    "colsample_bytree": (0.6, 1.0),
+                    "min_child_weight": (1.0, 10.0),
+                    "hidden_dim": (32.0, 128.0),
+                    "num_layers": (1.0, 3.0),
+                    "dropout": (0.1, 0.5),
+                    "lr": (0.0003, 0.005),
+                    "weight_decay": (0.00001, 0.01),
+                }
 
-                fig_hp = px.line(
-                    hp_df,
-                    x="Label",
-                    y="% Change",
-                    color="Model",
-                    markers=True,
-                    line_shape="spline",
-                    hover_data={"Baseline": ":.4g", "Optuna Tuned": ":.4g", "Label": False},
-                    template="plotly_white",
-                    color_discrete_sequence=["#2563EB", "#0EA5E9", "#EA580C", "#16A34A"],
-                    title="Optuna Hyperparameter Adjustment (% Change from Baseline)",
+                tuned_models_list = hp_df["Model"].unique().tolist()
+                chosen_hp_model = st.selectbox(
+                    "Select Optuna-Tuned Model to Inspect",
+                    tuned_models_list,
                 )
-                fig_hp.add_hline(y=0, line_width=1.5, line_color="#64748B", line_dash="dash", annotation_text="Baseline (0%)")
-                fig_hp.update_traces(line={"width": 3}, marker={"size": 10})
-                fig_hp.update_layout(
+                sub_hp = hp_df[hp_df["Model"] == chosen_hp_model].reset_index(drop=True)
+
+                # Clean KPI metric cards showing exact Baseline -> Optuna Tuned values
+                m_cols = st.columns(len(sub_hp))
+                for idx, row in sub_hp.iterrows():
+                    b_v, t_v = row["Baseline"], row["Optuna Tuned"]
+                    diff = t_v - b_v
+                    val_str = f"{t_v:.4g}"
+                    delta_str = f"{diff:+.4g} (was {b_v:.4g})"
+                    m_cols[idx].metric(row["Hyperparameter"], val_str, delta=delta_str)
+
+                # Normalized [0, 1] Radar chart over each hyperparameter's search range
+                cats = sub_hp["Hyperparameter"].tolist()
+                base_norm, tuned_norm = [], []
+                for _, row in sub_hp.iterrows():
+                    lo, hi = search_bounds.get(row["Hyperparameter"], (0.0, max(row["Baseline"], row["Optuna Tuned"], 1.0)))
+                    span = max(hi - lo, 1e-12)
+                    base_norm.append(float(np.clip((row["Baseline"] - lo) / span, 0.0, 1.0)))
+                    tuned_norm.append(float(np.clip((row["Optuna Tuned"] - lo) / span, 0.0, 1.0)))
+
+                cats_closed = cats + [cats[0]]
+                base_closed = base_norm + [base_norm[0]]
+                tuned_closed = tuned_norm + [tuned_norm[0]]
+                base_raw_closed = sub_hp["Baseline"].tolist() + [sub_hp["Baseline"].iloc[0]]
+                tuned_raw_closed = sub_hp["Optuna Tuned"].tolist() + [sub_hp["Optuna Tuned"].iloc[0]]
+
+                fig_radar = go.Figure()
+                fig_radar.add_trace(
+                    go.Scatterpolar(
+                        r=base_closed,
+                        theta=cats_closed,
+                        fill="toself",
+                        name="Baseline",
+                        line={"color": "#94A3B8", "width": 2, "dash": "dash"},
+                        fillcolor="rgba(148, 163, 184, 0.2)",
+                        customdata=base_raw_closed,
+                        hovertemplate="%{theta}<br>Baseline: %{customdata:.4g}<extra></extra>",
+                    )
+                )
+                fig_radar.add_trace(
+                    go.Scatterpolar(
+                        r=tuned_closed,
+                        theta=cats_closed,
+                        fill="toself",
+                        name="Optuna Tuned",
+                        line={"color": "#2563EB", "width": 3},
+                        fillcolor="rgba(37, 99, 235, 0.22)",
+                        customdata=tuned_raw_closed,
+                        hovertemplate="%{theta}<br>Optuna Tuned: %{customdata:.4g}<extra></extra>",
+                    )
+                )
+                fig_radar.update_layout(
+                    polar={
+                        "radialaxis": {"visible": True, "range": [0, 1], "tickvals": [0, 0.5, 1], "ticktext": ["Min", "Mid", "Max"]},
+                        "bgcolor": "white",
+                    },
                     paper_bgcolor="white",
-                    plot_bgcolor="white",
                     font={"color": "#111827"},
-                    height=460,
-                    xaxis_title="",
-                    yaxis_title="Change from Baseline (%)",
-                    xaxis_tickangle=-30,
-                    hovermode="x unified",
-                    margin={"l": 20, "r": 20, "t": 50, "b": 80},
+                    title=f"{chosen_hp_model} — Hyperparameter Profile (Normalized to Search Range)",
+                    height=440,
+                    margin={"l": 40, "r": 40, "t": 55, "b": 30},
                 )
-                st.plotly_chart(fig_hp, use_container_width=True)
+                st.plotly_chart(fig_radar, use_container_width=True)
 
-                with st.expander("View Exact Baseline vs. Optuna Tuned Values"):
+                with st.expander("View All Tuned Models Hyperparameter Table"):
                     st.dataframe(
-                        hp_df[["Model", "Family", "Hyperparameter", "Baseline", "Optuna Tuned", "% Change"]],
+                        hp_df[["Model", "Family", "Hyperparameter", "Baseline", "Optuna Tuned"]],
                         use_container_width=True,
                     )
 
