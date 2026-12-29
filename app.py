@@ -493,56 +493,43 @@ def main() -> None:
 
             if hp_rows:
                 hp_df = pd.DataFrame(hp_rows)
-                st.dataframe(hp_df, use_container_width=True)
+                hp_df["% Change"] = (
+                    (hp_df["Optuna Tuned"] - hp_df["Baseline"]) / hp_df["Baseline"].replace(0, np.nan)
+                ) * 100.0
+                hp_df["Label"] = hp_df.apply(
+                    lambda r: f"{r['Model']} — {r['Hyperparameter']}", axis=1
+                )
 
-                c_hp1, c_hp2 = st.columns(2)
-                with c_hp1:
-                    ml_hp = hp_df[hp_df["Family"] == "Traditional ML"].melt(
-                        id_vars=["Model", "Hyperparameter"],
-                        value_vars=["Baseline", "Optuna Tuned"],
-                        var_name="Stage",
-                        value_name="Value",
-                    )
-                    fig_ml_hp = px.bar(
-                        ml_hp,
-                        x="Hyperparameter",
-                        y="Value",
-                        color="Stage",
-                        facet_col="Model",
-                        barmode="group",
-                        log_y=True,
-                        template="plotly_white",
-                        color_discrete_map={"Baseline": "#94A3B8", "Optuna Tuned": "#2563EB"},
-                        title="Shortlisted ML Hyperparameters (Baseline vs. Optuna)",
-                    )
-                    fig_ml_hp.update_layout(
-                        paper_bgcolor="white", plot_bgcolor="white", font={"color": "#111827"}
-                    )
-                    st.plotly_chart(fig_ml_hp, use_container_width=True)
+                fig_hp = px.bar(
+                    hp_df.sort_values("% Change"),
+                    x="% Change",
+                    y="Label",
+                    color="Model",
+                    orientation="h",
+                    text=hp_df.sort_values("% Change")["% Change"].map(lambda v: f"{v:+.1f}%"),
+                    hover_data={"Baseline": ":.4g", "Optuna Tuned": ":.4g", "Label": False},
+                    template="plotly_white",
+                    color_discrete_sequence=["#2563EB", "#0EA5E9", "#EA580C", "#16A34A"],
+                    title="Optuna Hyperparameter Adjustment (% Change from Baseline)",
+                )
+                fig_hp.add_vline(x=0, line_width=1.5, line_color="#64748B", line_dash="dash")
+                fig_hp.update_traces(textposition="outside")
+                fig_hp.update_layout(
+                    paper_bgcolor="white",
+                    plot_bgcolor="white",
+                    font={"color": "#111827"},
+                    height=520,
+                    yaxis_title="",
+                    xaxis_title="Change from Baseline (%)",
+                    margin={"l": 20, "r": 40, "t": 50, "b": 30},
+                )
+                st.plotly_chart(fig_hp, use_container_width=True)
 
-                with c_hp2:
-                    gnn_hp = hp_df[hp_df["Family"] == "GNN"].melt(
-                        id_vars=["Model", "Hyperparameter"],
-                        value_vars=["Baseline", "Optuna Tuned"],
-                        var_name="Stage",
-                        value_name="Value",
+                with st.expander("View Exact Baseline vs. Optuna Tuned Values"):
+                    st.dataframe(
+                        hp_df[["Model", "Family", "Hyperparameter", "Baseline", "Optuna Tuned", "% Change"]],
+                        use_container_width=True,
                     )
-                    fig_gnn_hp = px.bar(
-                        gnn_hp,
-                        x="Hyperparameter",
-                        y="Value",
-                        color="Stage",
-                        facet_col="Model",
-                        barmode="group",
-                        log_y=True,
-                        template="plotly_white",
-                        color_discrete_map={"Baseline": "#94A3B8", "Optuna Tuned": "#EA580C"},
-                        title="Shortlisted GNN Hyperparameters (Baseline vs. Optuna)",
-                    )
-                    fig_gnn_hp.update_layout(
-                        paper_bgcolor="white", plot_bgcolor="white", font={"color": "#111827"}
-                    )
-                    st.plotly_chart(fig_gnn_hp, use_container_width=True)
 
     # ------------------------------------------------------------------
     # TAB 3: Prediction History
