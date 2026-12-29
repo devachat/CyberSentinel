@@ -1,0 +1,16 @@
+attack_label,flow_count,attack_family,percentage
+BENIGN,1862695,Normal (BENIGN),84.6993
+DoS Hulk,172846,DoS / DDoS,7.8595
+DDoS,128014,DoS / DDoS,5.821
+DoS GoldenEye,10286,DoS / DDoS,0.4677
+FTP-Patator,5931,Brute Force,0.2697
+DoS slowloris,5385,DoS / DDoS,0.2449
+DoS Slowhttptest,5228,DoS / DDoS,0.2377
+SSH-Patator,3219,Brute Force,0.1464
+PortScan,1956,PortScan,0.0889
+Web Attack  Brute Force,1470,Web Attack,0.0668
+Bot,1437,Bot / Infiltration,0.0653
+Web Attack  XSS,652,Web Attack,0.0296
+Infiltration,36,Bot / Infiltration,0.0016
+Web Attack  Sql Injection,21,Web Attack,0.001
+Heartbleed,11,DoS / DDoS,0.0005

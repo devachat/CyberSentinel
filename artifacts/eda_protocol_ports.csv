@@ -1,0 +1,25 @@
+Destination Port,Protocol,_target,sample_count,traffic_class
+21.0,6.0,0,3285,Normal
+21.0,6.0,1,6172,Malicious
+22.0,6.0,0,6602,Normal
+22.0,6.0,1,3462,Malicious
+53.0,6.0,0,19,Normal
+53.0,17.0,0,859503,Normal
+80.0,6.0,0,215274,Normal
+80.0,6.0,1,324272,Malicious
+88.0,6.0,0,2534,Normal
+88.0,6.0,1,1,Malicious
+88.0,17.0,0,2378,Normal
+123.0,17.0,0,20611,Normal
+123.0,17.0,1,1,Malicious
+137.0,17.0,0,2908,Normal
+139.0,6.0,0,2229,Normal
+139.0,6.0,1,195,Malicious
+389.0,6.0,0,4150,Normal
+389.0,17.0,0,1577,Normal
+443.0,6.0,0,465665,Normal
+443.0,6.0,1,57,Malicious
+443.0,17.0,0,861,Normal
+465.0,6.0,0,2695,Normal
+8080.0,6.0,0,1297,Normal
+8080.0,6.0,1,1249,Malicious
