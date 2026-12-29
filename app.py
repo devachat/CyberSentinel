@@ -246,13 +246,13 @@ def main() -> None:
         st.info("To see how data exploration (EDA) and preprocessing/training work, open the Colab notebooks below:")
         nb_c1, nb_c2 = st.columns(2)
         nb_c1.link_button(
-            "Open EDA Notebook (Colab / Drive)",
-            "https://drive.google.com/file/d/1paFXSDl9viChttA-qK3djWovJ84JCOr5/view?usp=sharing",
+            "Open EDA Notebook in Colab",
+            "https://colab.research.google.com/drive/1paFXSDl9viChttA-qK3djWovJ84JCOr5",
             use_container_width=True,
         )
         nb_c2.link_button(
-            "Open Preprocessing & Training Notebook (Colab / Drive)",
-            "https://drive.google.com/file/d/1HYpL1bu59deH-Arle0ooj-1I_bGhloqY/view?usp=sharing",
+            "Open Preprocessing & Training Notebook in Colab",
+            "https://colab.research.google.com/drive/1HYpL1bu59deH-Arle0ooj-1I_bGhloqY",
             use_container_width=True,
         )
 
