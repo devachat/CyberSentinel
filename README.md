@@ -108,6 +108,16 @@ flowchart TD
 - **Identifier Exclusion for Tabular ML:** `Flow ID`, `Source IP`, `Source Port`, `Destination IP`, `Destination Port`, `Protocol`, and `Timestamp` are excluded from ML feature matrices so models learn behavioral flow signatures rather than memorizing testbed IPs.
 - **Full-Dataset EDA:** `01_CICIDS2017_EDA.ipynb` computes per-file counts, attack-family distributions, column-by-column target correlations, skewness, and protocol/port breakdowns across 100% of the cleaned dataset without exceeding free Colab's 12.7 GB RAM.
 
+### Role of `01_CICIDS2017_EDA.ipynb` vs. `src/preprocessing.py`
+
+| Step | `01_CICIDS2017_EDA.ipynb` (Notebook) | `src/preprocessing.py` (Python Module) |
+| :--- | :--- | :--- |
+| Basic cleaning (read CSVs, remove `inf`/`NaN`/duplicates, set `0`/`1` label) | **Yes** | **Yes** *(backup only)* |
+| Charts & Power BI EDA CSVs (`eda_*.csv`) | **Yes** *(only here)* | No |
+| Split data (`70/15/15`) & Scale (`StandardScaler` on Train only) | No | **Yes** *(only here)* |
+
+- **No Double Cleaning:** When `cicids2017_cleaned_binary.parquet` (from the EDA notebook) exists on Drive, `CICIDS2017_Colab_Training.ipynb` **skips** `load_cicids2017()` and loads the clean parquet directly. The cleaning logic inside `src/preprocessing.py` only runs as a fallback if someone skips the EDA notebook and starts from raw CSVs.
+
 ---
 
 ## 5. Host-Flow Graph Construction & Unseen-Host Handling
