@@ -452,6 +452,98 @@ def main() -> None:
             with st.expander("View Raw Evaluation Metrics Table"):
                 st.dataframe(eval_df, use_container_width=True)
 
+        # Hyperparameter Tuning Comparison (Baseline vs. Optuna Tuned)
+        st.markdown("---")
+        st.subheader("Optuna Hyperparameter Tuning — Baseline vs. Modified Values")
+        cfgs = engine.model_configs
+        if cfgs:
+            hp_rows = []
+            # Traditional ML baselines vs tuned
+            ml_baselines = {
+                "random_forest": {"n_estimators": 100, "max_depth": 20, "min_samples_split": 5},
+                "xgboost": {"n_estimators": 300, "max_depth": 6, "learning_rate": 0.1, "subsample": 0.8, "colsample_bytree": 0.8, "min_child_weight": 1},
+            }
+            for m_key, base_vals in ml_baselines.items():
+                tuned_vals = cfgs.get(m_key, {}).get("tuned_params", {})
+                if tuned_vals:
+                    for p_name, b_val in base_vals.items():
+                        if p_name in tuned_vals:
+                            hp_rows.append({
+                                "Model": MODEL_DISPLAY_NAMES[m_key],
+                                "Family": "Traditional ML",
+                                "Hyperparameter": p_name,
+                                "Baseline": float(b_val),
+                                "Optuna Tuned": float(tuned_vals[p_name]),
+                            })
+
+            # GNN baselines vs tuned
+            gnn_base = {"hidden_dim": 64, "num_layers": 2, "dropout": 0.2, "lr": 0.001, "weight_decay": 0.0001}
+            for m_key in ("graphsage", "gat"):
+                m_cfg = cfgs.get(m_key, {})
+                if m_cfg:
+                    for p_name, b_val in gnn_base.items():
+                        if p_name in m_cfg:
+                            hp_rows.append({
+                                "Model": MODEL_DISPLAY_NAMES[m_key],
+                                "Family": "GNN",
+                                "Hyperparameter": p_name,
+                                "Baseline": float(b_val),
+                                "Optuna Tuned": float(m_cfg[p_name]),
+                            })
+
+            if hp_rows:
+                hp_df = pd.DataFrame(hp_rows)
+                st.dataframe(hp_df, use_container_width=True)
+
+                c_hp1, c_hp2 = st.columns(2)
+                with c_hp1:
+                    ml_hp = hp_df[hp_df["Family"] == "Traditional ML"].melt(
+                        id_vars=["Model", "Hyperparameter"],
+                        value_vars=["Baseline", "Optuna Tuned"],
+                        var_name="Stage",
+                        value_name="Value",
+                    )
+                    fig_ml_hp = px.bar(
+                        ml_hp,
+                        x="Hyperparameter",
+                        y="Value",
+                        color="Stage",
+                        facet_col="Model",
+                        barmode="group",
+                        log_y=True,
+                        template="plotly_white",
+                        color_discrete_map={"Baseline": "#94A3B8", "Optuna Tuned": "#2563EB"},
+                        title="Shortlisted ML Hyperparameters (Baseline vs. Optuna)",
+                    )
+                    fig_ml_hp.update_layout(
+                        paper_bgcolor="white", plot_bgcolor="white", font={"color": "#111827"}
+                    )
+                    st.plotly_chart(fig_ml_hp, use_container_width=True)
+
+                with c_hp2:
+                    gnn_hp = hp_df[hp_df["Family"] == "GNN"].melt(
+                        id_vars=["Model", "Hyperparameter"],
+                        value_vars=["Baseline", "Optuna Tuned"],
+                        var_name="Stage",
+                        value_name="Value",
+                    )
+                    fig_gnn_hp = px.bar(
+                        gnn_hp,
+                        x="Hyperparameter",
+                        y="Value",
+                        color="Stage",
+                        facet_col="Model",
+                        barmode="group",
+                        log_y=True,
+                        template="plotly_white",
+                        color_discrete_map={"Baseline": "#94A3B8", "Optuna Tuned": "#EA580C"},
+                        title="Shortlisted GNN Hyperparameters (Baseline vs. Optuna)",
+                    )
+                    fig_gnn_hp.update_layout(
+                        paper_bgcolor="white", plot_bgcolor="white", font={"color": "#111827"}
+                    )
+                    st.plotly_chart(fig_gnn_hp, use_container_width=True)
+
     # ------------------------------------------------------------------
     # TAB 3: Prediction History
     # ------------------------------------------------------------------
