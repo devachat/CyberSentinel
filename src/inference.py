@@ -59,14 +59,20 @@ class NIDSInferenceEngine:
         for name in ML_MODELS:
             p = self.artifacts_dir / MODEL_ARTIFACT_FILES[name]
             if p.exists():
-                self.models[name] = load_ml_model(name, self.artifacts_dir)
+                try:
+                    self.models[name] = load_ml_model(name, self.artifacts_dir)
+                except Exception as exc:
+                    print(f"[WARN] Failed to load {name}: {exc}")
 
         for name in GNN_MODELS:
             p = self.artifacts_dir / MODEL_ARTIFACT_FILES[name]
             if p.exists() and name in self.model_configs:
-                self.models[name] = load_gnn_model(
-                    name, self.model_configs[name], self.artifacts_dir, device="cpu"
-                )
+                try:
+                    self.models[name] = load_gnn_model(
+                        name, self.model_configs[name], self.artifacts_dir, device="cpu"
+                    )
+                except Exception as exc:
+                    print(f"[WARN] Failed to load {name}: {exc}")
 
     @property
     def available_models(self) -> list[str]:
