@@ -1,6 +1,7 @@
 # CyberSentinel — Binary Network Intrusion Detection on CICIDS2017
 
-**CyberSentinel** is an end-to-end network intrusion detection system that trains, tunes, benchmarks, and serves **eight models**—**five Traditional Machine Learning** models and **three Edge-Aware Graph Neural Networks (GNNs)**—for binary flow classification (`0 = Normal / Benign`, `1 = Malicious / Attack`) on the **CICIDS2017** dataset.
+**CyberSentinel** is an end-to-end network intrusion detection system built on the **CICIDS2017** (`TrafficLabelling`) dataset for binary flow classification (`0 = Normal / Benign`, `1 = Malicious / Attack`). It covers the complete ML/GNN lifecycle: automated dataset ingestion from Hugging Face, full-dataset exploratory data analysis (EDA) with Power BI summary exports, leakage-free cleaning and scaling, host-flow graph construction with cold-start unseen-host handling, training and benchmarking of **eight models** (**five Traditional ML** models and **three Edge-Aware Graph Neural Networks**), targeted **Optuna** hyperparameter optimization, 12-metric evaluation on untouched test data, **Power BI** analytical dashboards, and a **Streamlit** web application for live multi-model comparison and graph visualization.
+
 
 ---
 
