@@ -586,6 +586,44 @@ def main() -> None:
                     disp_hp["Optuna Tuned"] = disp_hp["Optuna Tuned"].map(lambda v: f"{v:.5g}")
                     st.dataframe(disp_hp, use_container_width=True)
 
+            # Non-tuned (baseline) models hyperparameter table
+            non_tuned_rows = []
+            ml_key_params = {
+                "logistic_regression": ["C", "max_iter", "solver", "class_weight"],
+                "gaussian_nb": ["var_smoothing"],
+                "decision_tree": ["criterion", "max_depth", "min_samples_split", "class_weight"],
+            }
+            for m_key, param_names in ml_key_params.items():
+                if m_key in engine.models and hasattr(engine.models[m_key], "get_params"):
+                    p_dict = engine.models[m_key].get_params()
+                    for p_name in param_names:
+                        if p_name in p_dict:
+                            val = p_dict[p_name]
+                            val_str = f"{val:.5g}" if isinstance(val, float) else str(val)
+                            non_tuned_rows.append({
+                                "Model": MODEL_DISPLAY_NAMES[m_key],
+                                "Family": "Traditional ML",
+                                "Hyperparameter": p_name,
+                                "Baseline Value": val_str,
+                            })
+
+            gcn_cfg = cfgs.get("gcn", {})
+            if gcn_cfg:
+                for p_name in ["hidden_dim", "num_layers", "dropout", "lr", "weight_decay"]:
+                    if p_name in gcn_cfg:
+                        val = gcn_cfg[p_name]
+                        val_str = f"{val:.5g}" if isinstance(val, float) else str(val)
+                        non_tuned_rows.append({
+                            "Model": MODEL_DISPLAY_NAMES["gcn"],
+                            "Family": "GNN",
+                            "Hyperparameter": p_name,
+                            "Baseline Value": val_str,
+                        })
+
+            if non_tuned_rows:
+                with st.expander("View Non-Tuned (Baseline) Models Hyperparameter Table"):
+                    st.dataframe(pd.DataFrame(non_tuned_rows), use_container_width=True)
+
     # ------------------------------------------------------------------
     # TAB 3: Prediction History
     # ------------------------------------------------------------------
