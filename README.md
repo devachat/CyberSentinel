@@ -141,6 +141,27 @@ flowchart LR
 - **Mini-Batch GPU Training & Chunked Inference:** `_iter_edge_minibatches(batch_size=65_536)` iterates over 100% of training edges each epoch in GPU-safe batches, and `predict_gnn_proba(chunk_size=100_000)` evaluates 100% of validation/test edges in chunks.
 - **Unseen Hosts:** Any IP not seen during training receives a cold-start zero node embedding (`known_host_flag = 0.0`) and is explicitly flagged in inference outputs.
 
+### GNN Architectures: How They Work & Supporting Research Papers
+
+All three GNNs in `src/models_gnn.py` share the unified `FlowGNN` backbone: node and edge encoders project `node_x` and `edge_attr` into `hidden_dim`, `num_layers` residual message-passing layers update host embeddings, and an **edge-classification MLP head** concatenates `[h_src, h_dst, target_e]` to predict whether each flow edge is Normal (`0`) or Malicious (`1`) using `BCEWithLogitsLoss(pos_weight)`.
+
+1. **Graph Convolutional Network (GCN — `EdgeGCNLayer`)**
+   - **Supporting Paper:** Kipf, T. N., & Welling, M. (2017). *Semi-Supervised Classification with Graph Convolutional Networks*. ICLR 2017 ([arXiv:1609.02907](https://arxiv.org/abs/1609.02907)).
+   - **What It Is:** A localized first-order approximation of spectral graph convolutions that smooths node representations across graph neighborhoods.
+   - **How It Works Here:** Each host aggregates bidirectional messages from connected hosts and their flow edge features (`ReLU(W_n h_u + W_e e_{uv})`), weighted by symmetric degree normalization (`1 / sqrt(d_u * d_v)`), combined with a learned self-projection (`W_self h_v`), `LayerNorm`, `ReLU`, and `Dropout`.
+
+2. **GraphSAGE (`EdgeGraphSAGELayer`)**
+   - **Supporting Papers:**
+     - Hamilton, W. L., Ying, R., & Leskovec, J. (2017). *Inductive Representation Learning on Large Graphs*. NeurIPS 2017 ([arXiv:1706.02216](https://arxiv.org/abs/1706.02216)).
+     - Lo, W. W., Layeghy, S., Sarhan, M., Gallagher, M., & Portmann, M. (2022). *E-GraphSAGE: A Graph Neural Network based Intrusion Detection System for IoT*. IEEE/IFIP NOMS 2022 ([arXiv:2103.16329](https://arxiv.org/abs/2103.16329)).
+   - **What It Is:** An **inductive** GNN framework that learns neighbor-aggregation functions instead of fixed per-node embeddings, extended by **E-GraphSAGE** specifically for flow-based network intrusion detection using edge attributes.
+   - **How It Works Here:** Computes the element-wise **mean** of neighbor + edge messages (`ReLU(W_n h_u + W_e e_{uv})`) and concatenates it with the host's own representation `[h_v || agg]` before projecting through `W_update`, `LayerNorm`, `ReLU`, and `Dropout`. Because aggregation is inductive, it generalizes cleanly to new/unseen hosts at inference time.
+
+3. **Graph Attention Network (GAT — `EdgeGATLayer`)**
+   - **Supporting Paper:** Veličković, P., Cucurull, G., Casanova, A., Romero, A., Liò, P., & Bengio, Y. (2018). *Graph Attention Networks*. ICLR 2018 ([arXiv:1710.10903](https://arxiv.org/abs/1710.10903)).
+   - **What It Is:** An attention-based GNN that replaces fixed degree-based weights with learned, data-dependent **multi-head self-attention** coefficients over neighbors.
+   - **How It Works Here:** Across `heads=4` parallel attention heads, each edge computes an attention score from `[W_n h_src || W_n h_dst || W_e e_{uv}]` using `LeakyReLU`, normalizes scores per destination node via `_scatter_softmax`, and aggregates weighted neighbor embeddings—allowing the model to focus on the most suspicious flows while down-weighting benign background traffic.
+
 ---
 
 ## 6. Training, Shortlisting & Optuna Strategy
